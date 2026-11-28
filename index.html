@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>สมุดรายรับรายจ่าย</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light}
+[hidden]{display:none!important}
+img{max-width:100%}
+/* Layout: เล่มบัญชีสองคอลัมน์ — ซ้าย: เงินตั้งต้น ฟอร์มสลิป รายการ / ขวา: แนวโน้มและกราฟ */
+:root{
+  --bg:#F2F5F4; --surface:#FFFFFF; --soft:#E8EEEC; --ink:#13211D; --muted:#586964;
+  --line:#D6E0DD; --grid:#E3EAE8; --accent:#1F4E9E; --on-accent:#FFFFFF;
+  --in:#0B7A6F; --out:#C04A21; --warn:#8A5300; --warn-bg:#FFF1D6;
+  --font:"IBM Plex Sans Thai","Noto Sans Thai",system-ui,sans-serif;
+  --mono:"IBM Plex Mono","Noto Sans Thai",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1614; --surface:#16211E; --soft:#1E2C28; --ink:#E5EFEC; --muted:#98ABA5;
+    --line:#2A3B36; --grid:#22302C; --accent:#8DB1F2; --on-accent:#0B1424;
+    --in:#4CC7B8; --out:#F28D62; --warn:#F0C070; --warn-bg:#3A2D12; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1614; --surface:#16211E; --soft:#1E2C28; --ink:#E5EFEC; --muted:#98ABA5;
+  --line:#2A3B36; --grid:#22302C; --accent:#8DB1F2; --on-accent:#0B1424;
+  --in:#4CC7B8; --out:#F28D62; --warn:#F0C070; --warn-bg:#3A2D12; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:15px/1.55 var(--font);
+  padding-block:20px 72px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap{max-width:1120px; margin:0 auto; display:flex; flex-direction:column; gap:16px}
+h1,h2{margin:0; font-weight:600; text-wrap:balance}
+h1{font-size:22px; letter-spacing:-.01em}
+h2{font-size:15px}
+.top{display:flex; flex-wrap:wrap; gap:12px 20px; align-items:flex-end; justify-content:space-between}
+.sub{margin:2px 0 0; color:var(--muted); font-size:13px}
+.monthnav{display:flex; align-items:center; gap:6px}
+.monthnav .label{min-width:150px; text-align:center; font-weight:600; font-size:16px}
+button{font:inherit; color:inherit; cursor:pointer}
+.ib{width:40px; height:40px; border:1px solid var(--line); background:var(--surface); border-radius:8px; font-size:18px; line-height:1}
+.ib:hover{background:var(--soft)}
+.btn{height:40px; padding:0 14px; border-radius:8px; border:1px solid var(--line); background:var(--surface); font-weight:500; font-size:14px}
+.btn:hover{background:var(--soft)}
+.btn.primary{background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:600}
+.btn.primary:hover{filter:brightness(1.08)}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+.demo{border:1px dashed var(--muted); border-radius:10px; padding:10px 14px; color:var(--muted); font-size:14px; background:var(--surface)}
+
+.grid{display:grid; grid-template-columns:minmax(0,1fr); gap:16px}
+.col{display:contents}
+.summary{order:0} .opening{order:1} .formcard{order:2} .right>*{order:3} .ledger{order:4}
+@media (min-width:960px){
+  .grid{grid-template-columns:360px minmax(0,1fr); align-items:start}
+  .summary{grid-column:1/-1}
+  .col{display:flex; flex-direction:column; gap:16px; min-width:0}
+}
+.card{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:16px; min-width:0}
+.card h2{margin-bottom:10px}
+
+.summary{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:10px; overflow:hidden}
+@media (max-width:640px){.summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cell{background:var(--surface); padding:14px 16px; min-width:0}
+.cell .k{font-size:12.5px; color:var(--muted)}
+.cell .v{font-family:var(--mono); font-size:22px; font-weight:500; font-variant-numeric:tabular-nums; margin-top:2px; overflow-wrap:anywhere}
+.v.in{color:var(--in)} .v.out{color:var(--out)}
+
+label.lb{display:block; font-size:13px; color:var(--muted); margin-bottom:4px}
+input[type=number],input[type=date],input[type=text],input[type=password],select{
+  width:100%; height:44px; padding:0 12px; font:inherit; color:var(--ink);
+  background:var(--bg); border:1px solid var(--line); border-radius:8px;
+}
+input[type=number]{font-family:var(--mono); font-variant-numeric:tabular-nums}
+input:focus,select:focus{outline:2px solid var(--accent); outline-offset:0; border-color:var(--accent)}
+.row2{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+.stack{display:flex; flex-direction:column; gap:12px}
+.inline{display:flex; gap:8px; align-items:flex-end}
+.inline>div{flex:1; min-width:0}
+.hint{font-size:12.5px; color:var(--muted); margin:6px 0 0}
+
+.seg{display:grid; grid-template-columns:1fr 1fr; padding:3px; background:var(--soft); border-radius:9px; gap:3px}
+.seg label{position:relative; cursor:pointer}
+.seg input{position:absolute; opacity:0; inset:0; width:100%; height:100%; margin:0; cursor:pointer}
+.seg span{display:block; text-align:center; padding:8px 0; border-radius:7px; font-weight:500; color:var(--muted)}
+.seg input:checked+span{background:var(--surface); box-shadow:0 0 0 1px var(--line)}
+.seg input[value=out]:checked+span{color:var(--out)}
+.seg input[value=in]:checked+span{color:var(--in)}
+.seg input:focus-visible+span{outline:2px solid var(--accent)}
+
+.insights{margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:8px}
+.insights li{padding-left:14px; position:relative}
+.insights li::before{content:""; position:absolute; left:0; top:.62em; width:6px; height:6px; border-radius:50%; background:var(--muted)}
+.insights b{font-family:var(--mono); font-weight:500; font-variant-numeric:tabular-nums}
+.chead{display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 16px; align-items:baseline; margin-bottom:6px}
+.chead h2{margin:0}
+.legend{display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12.5px; color:var(--muted); align-items:center}
+.legend i{display:inline-block; width:14px; height:8px; margin-right:5px; vertical-align:middle; border-radius:2px}
+.legend .l-out{background:var(--out)} .legend .l-ma{height:2px; background:var(--ink)}
+.legend .l-tr{height:0; border-top:2px dashed var(--muted); background:none}
+.legend .l-wk{background:var(--soft); border:1px solid var(--line)}
+.legend .l-bal{height:2px; background:var(--accent)}
+.svgwrap{min-width:0}
+.svgwrap svg{display:block; width:100%; height:auto}
+svg text{font:11px var(--mono); fill:var(--muted)}
+svg .gl{stroke:var(--grid); stroke-width:1; fill:none}
+svg .zero{stroke:var(--muted); stroke-width:1}
+svg .wk{fill:var(--soft); opacity:.7}
+svg .bar{fill:var(--out); opacity:.88}
+svg .ma{fill:none; stroke:var(--ink); stroke-width:2; stroke-linejoin:round; stroke-linecap:round}
+svg .tr{fill:none; stroke:var(--muted); stroke-width:1.5; stroke-dasharray:5 4}
+svg .bl{fill:none; stroke:var(--accent); stroke-width:2.2; stroke-linejoin:round; stroke-linecap:round}
+svg .area{fill:var(--accent); opacity:.12}
+svg .proj{fill:none; stroke:var(--accent); stroke-width:2; stroke-dasharray:2 4; stroke-linecap:round}
+svg .dot{fill:var(--accent); stroke:var(--surface); stroke-width:2}
+svg .endl{fill:var(--ink); font-weight:500}
+svg .hit{fill:transparent}
+
+.pair{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px}
+.catrow{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 12px; margin-bottom:10px}
+.catrow .nm{overflow-wrap:anywhere}
+.catrow .am{font-family:var(--mono); font-size:13px; font-variant-numeric:tabular-nums; text-align:right}
+.catrow .track{grid-column:1/-1; height:8px; background:var(--soft); border-radius:4px; overflow:hidden}
+.catrow .track i{display:block; height:100%; background:var(--out); border-radius:4px}
+.wd{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; align-items:end; height:170px}
+.wd div{display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; gap:4px; min-width:0}
+.wd .bv{font-family:var(--mono); font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums}
+.wd .bb{width:100%; max-width:34px; background:var(--out); opacity:.55; border-radius:4px 4px 0 0; min-height:2px}
+.wd .hi .bb{opacity:1}
+.wd .dn{font-size:12.5px; color:var(--muted)}
+.empty{color:var(--muted); font-size:14px; margin:0}
+
+.ledger h2{display:flex; justify-content:space-between; align-items:baseline}
+.ledger h2 small{font-weight:400; color:var(--muted); font-size:12.5px}
+.day{margin-top:14px}
+.day:first-of-type{margin-top:0}
+.dh{display:flex; justify-content:space-between; gap:8px; font-size:12.5px; color:var(--muted); padding-bottom:4px; border-bottom:1px solid var(--line)}
+.dh span:last-child{font-family:var(--mono); font-variant-numeric:tabular-nums}
+.tx{list-style:none; margin:0; padding:0}
+.tx li{display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; gap:10px; align-items:center; padding:9px 0; border-bottom:1px solid var(--grid)}
+.chip{font-size:12px; padding:2px 8px; border-radius:99px; background:var(--soft); color:var(--ink); white-space:nowrap}
+.tx .what{min-width:0}
+.tx .nt{overflow-wrap:anywhere; line-height:1.35}
+.tx .rf{font-size:12px; color:var(--muted); font-family:var(--mono)}
+.amt{font-family:var(--mono); font-weight:500; font-variant-numeric:tabular-nums; white-space:nowrap}
+.amt.out{color:var(--out)} .amt.in{color:var(--in)}
+.del{width:32px; height:32px; border:0; background:none; color:var(--muted); font-size:18px; border-radius:6px}
+.del:hover{background:var(--soft); color:var(--out)}
+.del-sp{width:32px}
+
+.slip{margin-bottom:14px; display:flex; flex-direction:column; gap:12px}
+.drop{display:flex; flex-direction:column; gap:2px; padding:14px; border:1.5px dashed var(--muted); border-radius:10px; cursor:pointer; background:var(--bg)}
+.drop span{font-size:12.5px; color:var(--muted)}
+.drop:hover,.drop.over{border-color:var(--accent); background:var(--soft)}
+.slipres{display:grid; grid-template-columns:92px minmax(0,1fr); gap:12px; align-items:start}
+.slipres.big{grid-template-columns:minmax(0,1fr)}
+.imgbtn{display:block; width:100%; padding:0; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:var(--soft); cursor:zoom-in}
+.imgbtn img{display:block; width:100%; max-height:150px; object-fit:cover; object-position:top}
+.slipres.big .imgbtn img{max-height:none; object-fit:contain}
+.reading{margin:0; display:flex; flex-direction:column; gap:8px; align-items:flex-start; color:var(--muted); font-size:14px}
+.rows{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px}
+.rows li{display:grid; grid-template-columns:84px minmax(0,1fr) auto; gap:0 8px; align-items:baseline}
+.rk{font-size:12.5px; color:var(--muted)}
+.rv{font-family:var(--mono); font-weight:500; overflow-wrap:anywhere}
+.rn{grid-column:1/-1; font-size:12.5px; color:var(--muted)}
+.rows li.r-warn .rn{color:var(--warn)}
+.st{font-size:12px; border-radius:99px; padding:1px 8px; white-space:nowrap}
+.st-ok{color:var(--in); border:1px solid currentColor}
+.st-warn{color:var(--warn); background:var(--warn-bg); border:1px solid currentColor}
+.notew{margin:8px 0 0; padding:8px 10px; border-radius:8px; background:var(--warn-bg); color:var(--warn); font-size:13px}
+.notew .btn{height:32px; margin-left:6px; font-size:13px; color:var(--ink)}
+.flag{border-color:var(--warn)!important; background:var(--warn-bg)!important}
+.confirm{display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border-radius:8px; background:var(--warn-bg); color:var(--warn); font-size:14px; cursor:pointer}
+.confirm input{width:18px; height:18px; margin:2px 0 0; flex:none}
+.link{background:none; border:0; padding:0; color:var(--accent); text-decoration:underline; font:inherit}
+.authwrap{max-width:420px; margin-top:8vh}
+.toast{position:fixed; left:50%; transform:translateX(-50%); bottom:calc(16px + env(safe-area-inset-bottom, 0px)); z-index:20;
+  background:var(--ink); color:var(--bg); padding:10px 14px; border-radius:9px; display:flex; gap:12px; align-items:center; max-width:calc(100vw - 32px); font-size:14px}
+.toast button{background:none; border:0; color:inherit; text-decoration:underline; font-weight:600; padding:0}
+@media (prefers-reduced-motion:no-preference){.btn,.ib{transition:background .15s}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app" hidden>
+  <header class="top">
+    <div>
+      <h1>สมุดรายรับรายจ่าย</h1>
+      <p class="sub"><span id="storeNote">กำลังเปิดสมุด…</span> · <button type="button" class="link" id="signout">ออกจากระบบ</button></p>
+    </div>
+    <div class="monthnav">
+      <button class="ib" id="prev" aria-label="เดือนก่อนหน้า">‹</button>
+      <div class="label" id="monthLabel"></div>
+      <button class="ib" id="next" aria-label="เดือนถัดไป">›</button>
+      <button class="btn" id="today">เดือนนี้</button>
+    </div>
+  </header>
+
+  <div class="demo" id="demo" hidden></div>
+
+  <main class="grid">
+    <section class="summary" id="summary" aria-label="สรุปประจำเดือน"></section>
+
+    <div class="col left">
+      <section class="card opening">
+        <h2>เงินตั้งต้นต้นเดือน</h2>
+        <div class="inline">
+          <div>
+            <label class="lb" for="opening">ยอดเงินวันที่ 1 (บาท)</label>
+            <input type="number" id="opening" inputmode="decimal" step="0.01" placeholder="0.00">
+          </div>
+          <button class="btn" id="carry" type="button">ยกยอดจากเดือนก่อน</button>
+        </div>
+        <p class="hint">ใส่ยอดเงินที่มีอยู่ตอนเริ่มเดือน หรือกดยกยอดคงเหลือจากเดือนก่อนมาใช้</p>
+      </section>
+
+      <section class="card formcard">
+        <h2>บันทึกรายการจากสลิป</h2>
+        <div class="slip" id="slip" hidden>
+          <input type="file" id="slipFile" hidden>
+          <div class="drop" id="drop" tabindex="0" role="button" aria-label="แนบรูปสลิปให้ Claude อ่าน">
+            <strong>แนบรูปสลิปให้ Claude อ่าน</strong>
+            <span>กดเลือกรูป หรือลากรูปมาวาง รูปถูกส่งไปอ่านเท่านั้น ไม่ได้เก็บไว้ในสมุด</span>
+          </div>
+          <div class="slipres" id="slipRes" hidden>
+            <button type="button" class="imgbtn" id="slipImgBtn" aria-label="ขยายหรือย่อรูปสลิป"><img id="slipImg" alt="รูปสลิปที่แนบ"></button>
+            <div id="slipBody"></div>
+          </div>
+        </div>
+        <form id="entry" class="stack" autocomplete="off">
+          <div class="seg" role="radiogroup" aria-label="ประเภทรายการ">
+            <label><input type="radio" name="type" value="out" checked><span>รายจ่าย</span></label>
+            <label><input type="radio" name="type" value="in"><span>รายรับ</span></label>
+          </div>
+          <div class="row2">
+            <div><label class="lb" for="f-date">วันที่ในสลิป</label><input type="date" id="f-date" required></div>
+            <div><label class="lb" for="f-amount">จำนวนเงิน (บาท)</label><input type="number" id="f-amount" inputmode="decimal" step="0.01" min="0.01" placeholder="0.00" required></div>
+          </div>
+          <div><label class="lb" for="f-cat">หมวดหมู่</label><select id="f-cat"></select></div>
+          <div><label class="lb" for="f-note">ผู้รับ / ร้านค้า / รายละเอียด</label><input type="text" id="f-note" maxlength="120" placeholder="เช่น ร้านข้าวแกงป้าแดง"></div>
+          <div><label class="lb" for="f-ref">เลขอ้างอิงสลิป (ไม่บังคับ)</label><input type="text" id="f-ref" maxlength="40" placeholder="ใช้กันบันทึกสลิปเดิมซ้ำ"></div>
+          <label class="confirm" id="slipConfirm" hidden><input type="checkbox" id="slipOk"><span>ฉันเทียบตัวเลขที่ติดธงกับรูปสลิปแล้ว และถูกต้อง</span></label>
+          <button class="btn primary" type="submit">บันทึกรายการ</button>
+        </form>
+      </section>
+
+      <section class="card ledger">
+        <h2>รายการทั้งหมด <small id="txCount"></small></h2>
+        <div id="ledgerList"></div>
+      </section>
+    </div>
+
+    <div class="col right">
+      <section class="card">
+        <h2>แนวโน้มการใช้เงิน</h2>
+        <ul class="insights" id="insights"></ul>
+      </section>
+      <section class="card">
+        <div class="chead">
+          <h2>รายจ่ายรายวัน</h2>
+          <div class="legend"><span><i class="l-out"></i>รายจ่าย</span><span><i class="l-ma"></i>เฉลี่ย 7 วัน</span><span><i class="l-tr"></i>เส้นแนวโน้ม</span><span><i class="l-wk"></i>เสาร์–อาทิตย์</span></div>
+        </div>
+        <div class="svgwrap" id="chartDaily"></div>
+      </section>
+      <section class="card">
+        <div class="chead">
+          <h2>เงินคงเหลือสะสม</h2>
+          <div class="legend"><span><i class="l-bal"></i>ยอดปลายวัน</span><span>เส้นจุด = คาดการณ์ตามค่าเฉลี่ย 7 วันล่าสุด</span></div>
+        </div>
+        <div class="svgwrap" id="chartBal"></div>
+      </section>
+      <div class="pair">
+        <section class="card"><h2>รายจ่ายตามหมวด</h2><div id="cats"></div></section>
+        <section class="card"><h2>ใช้เฉลี่ยตามวันในสัปดาห์</h2><div id="weekday"></div></section>
+      </div>
+    </div>
+  </main>
+</div>
+<div class="wrap authwrap" id="auth" hidden>
+  <section class="card">
+    <h1>สมุดรายรับรายจ่าย</h1>
+    <p class="sub">เข้าสู่ระบบเพื่อเปิดสมุดของคุณ ข้อมูลเห็นได้เฉพาะบัญชีนี้</p>
+    <form id="authForm" class="stack" style="margin-top:14px">
+      <div><label class="lb" for="a-email">อีเมล</label><input type="text" id="a-email" inputmode="email" autocomplete="email"></div>
+      <div><label class="lb" for="a-pass">รหัสผ่าน (อย่างน้อย 6 ตัว)</label><input type="password" id="a-pass" autocomplete="current-password"></div>
+      <p class="hint" id="authMsg" role="status"></p>
+      <button class="btn primary" type="submit">เข้าสู่ระบบ</button>
+      <button class="btn" type="button" id="signup">สมัครสมาชิก</button>
+    </form>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

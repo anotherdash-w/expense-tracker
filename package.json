@@ -1,0 +1,6 @@
+{
+  "name": "expense-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "สมุดรายรับรายจ่าย พร้อมอ่านสลิปด้วย Claude"
+}
